@@ -1,0 +1,29 @@
+packages: []
+
+catalog:
+  "@electric-sql/pglite": ^0.6.1
+  "@effect/vitest": 4.1.1
+  "@module-federation/node": 2.7.55
+  "@module-federation/runtime-tools": 2.9.5
+  "@orpc/contract": 2.0.0-beta.45
+  "@orpc/openapi": 2.0.0-beta.45
+  "@orpc/server": 2.0.0-beta.45
+  "@rspack/cli": 2.2.6
+  "@rspack/core": 2.2.8
+  "@types/node": ^26.6.6
+  effect: 4.1.1
+  every-plugin: ^3.0.0-rc.19
+  typescript: ^6.0.3
+  vitest: 5.1.0
+  zod: ^4.6.0
+
+overrides:
+  "@effect/platform-bun": 4.1.1
+  "@effect/platform-node-shared": 4.1.1
+
+onlyBuiltDependencies:
+  - esbuild
+
+ignoredBuiltDependencies:
+  - dprint
+  - protobufjs
