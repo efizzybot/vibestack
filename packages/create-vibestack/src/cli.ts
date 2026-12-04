@@ -52,9 +52,10 @@ type CliCommand =
       readonly projectName: string;
       readonly source: ProjectSource;
       readonly mode: ProjectMode | undefined;
+      readonly target: string | undefined;
       readonly install: boolean;
       readonly dev: DevStart;
-      readonly vibestackVersion: string;
+      readonly vibestackVersion: string | undefined;
     };
 type CreateCommand = Extract<CliCommand, { kind: "create" }>;
 
@@ -83,6 +84,7 @@ const USAGE = [
   "Options:",
   "  --example <order|dashboard|fullstack|assistant>  Scaffold an official example",
   "  --mode <vibelang|typescript|specs-only>          Write vibestack.json with mode",
+  "  --target <name>                                 Scaffold for a target stack (targets/<name>; default: the omakase template)",
   "  --no-install                                     Skip pnpm install, init, and doctor --install",
   "  --dev                                            Start pnpm dev (Studio and the app) when done",
   "  --no-dev                                         Do not offer to start pnpm dev",
@@ -102,6 +104,20 @@ function isExampleName(value: string): value is ExampleName {
 
 function isProjectMode(value: string): value is ProjectMode {
   return MODES.some((item) => item === value);
+}
+
+/** Scaffold targets beyond the omakase template: one directory under `targets/` each. */
+function availableTargets(packageRoot: string): string[] {
+  const candidates = [path.join(packageRoot, "targets"), path.resolve(packageRoot, "..", "..", "targets")];
+  const root = candidates.find((candidate) => fs.existsSync(candidate));
+  if (root === undefined) return [];
+  return fs.readdirSync(root, { withFileTypes: true }).filter((entry) => entry.isDirectory() && fs.existsSync(path.join(root, entry.name, "package.json"))).map((entry) => entry.name).sort();
+}
+
+/** What the --target errors name: the bundled targets, or that this release bundles none. */
+function knownTargets(packageRoot: string): string {
+  const names = availableTargets(packageRoot);
+  return names.length === 0 ? "No targets are bundled in this release." : `Choose one of: ${names.join(", ")}.`;
 }
 
 function readPackageVersion(packageRoot: string): string {
@@ -162,13 +178,14 @@ function takeFlagValue(argv: readonly string[], index: number, flag: string): { 
   return { value: next, nextIndex: index + 1 };
 }
 
-function parseArgs(argv: readonly string[], cwd: string, defaultVersion: string): CliCommand {
+function parseArgs(argv: readonly string[], cwd: string): CliCommand {
   let targetArg: string | undefined;
   let source: ProjectSource = { kind: "template" };
   let mode: ProjectMode | undefined;
+  let target: string | undefined;
   let install = true;
   let dev: DevStart = "ask";
-  let vibestackVersion = releaseTarball("vibestack", defaultVersion);
+  let vibestackVersion: string | undefined;
 
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
@@ -203,6 +220,16 @@ function parseArgs(argv: readonly string[], cwd: string, defaultVersion: string)
       i = taken.nextIndex;
       continue;
     }
+    if (arg === "--target" || arg.startsWith("--target=")) {
+      const taken = takeFlagValue(argv, i, "--target");
+      if (!taken) return { kind: "error", message: `Missing value for --target. ${knownTargets(PACKAGE_ROOT)}` };
+      if (!/^[a-z][a-z0-9-]*$/.test(taken.value) || !availableTargets(PACKAGE_ROOT).includes(taken.value)) {
+        return { kind: "error", message: `Unknown target "${taken.value}". ${knownTargets(PACKAGE_ROOT)}` };
+      }
+      target = taken.value;
+      i = taken.nextIndex;
+      continue;
+    }
     if (arg === "--vibestack-version" || arg.startsWith("--vibestack-version=")) {
       const taken = takeFlagValue(argv, i, "--vibestack-version");
       if (!taken) return { kind: "error", message: "Missing value for --vibestack-version." };
@@ -225,6 +252,9 @@ function parseArgs(argv: readonly string[], cwd: string, defaultVersion: string)
   if (dev === "start" && !install) {
     return { kind: "error", message: "--dev starts the project, which needs its install: drop --no-install." };
   }
+  if (target !== undefined && source.kind === "example") {
+    return { kind: "error", message: "Examples scaffold the default template; drop --example to scaffold a target." };
+  }
 
   const targetDir = path.resolve(cwd, targetArg);
   const projectName = sanitizeProjectName(path.basename(targetDir));
@@ -235,6 +265,7 @@ function parseArgs(argv: readonly string[], cwd: string, defaultVersion: string)
     projectName,
     source,
     mode,
+    target,
     install,
     dev,
     vibestackVersion,
@@ -296,17 +327,18 @@ async function copyDirectory(srcDir: string, destDir: string, options: { readonl
   await Promise.all(Array.from({ length: Math.min(concurrency, files.length) }, () => worker()));
 }
 
-function resolveTemplateDir(packageRoot: string): string {
+function resolveTemplateDir(packageRoot: string, target?: string): string {
+  const dirName = target === undefined ? "template" : path.join("targets", target);
   const candidates = [
-    path.join(packageRoot, "template"),
-    path.resolve(packageRoot, "..", "..", "template"),
+    path.join(packageRoot, dirName),
+    path.resolve(packageRoot, "..", "..", dirName),
   ];
   for (const candidate of candidates) {
     if (fs.existsSync(path.join(candidate, "package.json"))) {
       return candidate;
     }
   }
-  throw new Error("Bundled template directory could not be found.");
+  throw new Error(`Bundled template directory could not be found${target === undefined ? "" : ` for target "${target}"`}.`);
 }
 
 async function detectTarFlavor(): Promise<"bsd" | "gnu" | "other"> {
@@ -407,8 +439,8 @@ async function downloadExampleFromGitHub(name: ExampleName, version: string, tar
 /** The template's files every project takes, an example too: the workflow that runs `pnpm check --frozen` on each push and pull request, and the Node version it sets up. */
 const EVERY_PROJECT_FROM_TEMPLATE = [".github/workflows/check.yml", ".nvmrc"] as const;
 
-async function populateTarget(source: ProjectSource, packageRoot: string, pkgVersion: string, targetDir: string): Promise<void> {
-  const templateDir = resolveTemplateDir(packageRoot);
+async function populateTarget(source: ProjectSource, packageRoot: string, pkgVersion: string, targetDir: string, target?: string): Promise<void> {
+  const templateDir = resolveTemplateDir(packageRoot, target);
   if (source.kind === "template") {
     await copyDirectory(templateDir, targetDir, { skipLockfile: false });
     return;
@@ -450,6 +482,21 @@ function rewriteManifest(
   fs.writeFileSync(pkgPath, `${JSON.stringify(parsed, null, 2)}\n`);
 }
 
+/** A target's own vibestack spec, when its manifest pins one directly: `--vibestack-version` overrides it, and this keeps the release the target was verified against. */
+function pinnedVibestack(targetDir: string): string | undefined {
+  const pkgPath = path.join(targetDir, "package.json");
+  if (!fs.existsSync(pkgPath)) return undefined;
+  const parsed: unknown = JSON.parse(fs.readFileSync(pkgPath, "utf8"));
+  if (!isRecord(parsed)) return undefined;
+  for (const field of ["dependencies", "devDependencies"] as const) {
+    const group = parsed[field];
+    if (isRecord(group) && typeof group.vibestack === "string" && !isCatalogAllowedVersion(group.vibestack)) {
+      return group.vibestack;
+    }
+  }
+  return undefined;
+}
+
 function applyProjectCustomizations(
   targetDir: string,
   projectName: string,
@@ -488,7 +535,8 @@ function applyProjectCustomizations(
 
   if (mode !== undefined) {
     const configPath = path.join(targetDir, "vibestack.json");
-    fs.writeFileSync(configPath, `${JSON.stringify({ mode }, null, 2)}\n`);
+    const existing: unknown = fs.existsSync(configPath) ? JSON.parse(fs.readFileSync(configPath, "utf8")) : undefined;
+    fs.writeFileSync(configPath, `${JSON.stringify({ ...(isRecord(existing) ? existing : {}), mode }, null, 2)}\n`);
   }
 }
 
@@ -671,7 +719,7 @@ function runDev(targetDir: string): Promise<number> {
 }
 
 async function main(): Promise<void> {
-  const command = parseArgs(process.argv.slice(2), process.cwd(), PACKAGE_VERSION);
+  const command = parseArgs(process.argv.slice(2), process.cwd());
 
   switch (command.kind) {
     case "help":
@@ -687,8 +735,9 @@ async function main(): Promise<void> {
     case "create": {
       refuseOlderNode(process.versions.node);
       validateTargetDir(command.targetDir);
-      await populateTarget(command.source, PACKAGE_ROOT, PACKAGE_VERSION, command.targetDir);
-      applyProjectCustomizations(command.targetDir, command.projectName, command.vibestackVersion, command.mode);
+      await populateTarget(command.source, PACKAGE_ROOT, PACKAGE_VERSION, command.targetDir, command.target);
+      const vibestackVersion = command.vibestackVersion ?? pinnedVibestack(command.targetDir) ?? releaseTarball("vibestack", PACKAGE_VERSION);
+      applyProjectCustomizations(command.targetDir, command.projectName, vibestackVersion, command.mode);
       const repository = initRepository(command.targetDir);
       if (command.install) {
         await installAndSetup(command.targetDir);

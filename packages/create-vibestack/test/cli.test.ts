@@ -286,4 +286,9 @@ registerHooks({ load(url, context, next) {
     await expect(runNode(["--import", withoutDirname, cliPath, "dirnameless-app", "--no-install"], cwd)).rejects.toThrow("this is Node 20.10.0; nothing was written. Install Node 26");
     expect(fs.readdirSync(cwd)).toEqual([]);
   }));
+
+  test("refuses an unknown target, writes nothing, and says what the release bundles", () => withTempDir(async (cwd) => {
+    await expect(runNode([cliPath, "no-such-stack", "--target", "python", "--no-install"], cwd)).rejects.toThrow('Unknown target "python". No targets are bundled in this release.');
+    expect(fs.readdirSync(cwd)).toEqual([]);
+  }));
 });
