@@ -21,12 +21,8 @@
     "@orpc/contract": "catalog:",
     "@orpc/openapi": "catalog:",
     "@orpc/server": "catalog:",
-    "@tanstack/react-query": "catalog:",
-    "@tanstack/react-router": "catalog:",
     "effect": "catalog:",
     "every-plugin": "catalog:",
-    "react": "catalog:",
-    "react-dom": "catalog:",
     "vibestack": "https://github.com/lalalune/vibestack/releases/download/v0.3.4/vibestack-0.3.4.tgz",
     "zod": "catalog:"
   },
@@ -36,11 +32,7 @@
     "@module-federation/runtime-tools": "catalog:",
     "@rspack/cli": "catalog:",
     "@rspack/core": "catalog:",
-    "@tailwindcss/postcss": "catalog:",
     "@types/node": "catalog:",
-    "@types/react": "catalog:",
-    "@types/react-dom": "catalog:",
-    "tailwindcss": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"
   }
