@@ -287,8 +287,20 @@ registerHooks({ load(url, context, next) {
     expect(fs.readdirSync(cwd)).toEqual([]);
   }));
 
-  test("refuses an unknown target, writes nothing, and says what the release bundles", () => withTempDir(async (cwd) => {
-    await expect(runNode([cliPath, "no-such-stack", "--target", "python", "--no-install"], cwd)).rejects.toThrow('Unknown target "python". No targets are bundled in this release.');
+  test("refuses an unknown target, naming the available ones, and writes nothing", () => withTempDir(async (cwd) => {
+    await expect(runNode([cliPath, "no-such-stack", "--target", "python", "--no-install"], cwd)).rejects.toThrow('Unknown target "python". Choose one of: everything-dev');
     expect(fs.readdirSync(cwd)).toEqual([]);
+  }));
+
+  test("scaffolds an everything-dev app for --target everything-dev: authored config, the owned spec, and the aligned manifest", () => withTempDir(async (cwd) => {
+    await runNode([cliPath, "ed-app", "--target", "everything-dev", "--no-install"], cwd);
+    const target = path.join(cwd, "ed-app");
+    expect(fs.existsSync(path.join(target, "bos.app.ts"))).toBe(true);
+    expect(fs.readFileSync(path.join(target, "bos.app.ts"), "utf8")).toContain('release: "2.0.0-rc.46"');
+    expect(fs.readFileSync(path.join(target, "vibestack.json"), "utf8")).toContain('"owners"');
+    expect(fs.existsSync(path.join(target, "plugins/counter/src/index.ts"))).toBe(true);
+    expect(fs.existsSync(path.join(target, "plugins/counter/test/drivers/counter.ts"))).toBe(true);
+    expect(fs.existsSync(path.join(target, "plugins/counter/ui/src/routes/_authenticated/counter.tsx"))).toBe(true);
+    expect(readJson(path.join(target, "package.json")).dependencies.vibestack).toContain("/efizzybot/vibestack/releases/");
   }));
 });

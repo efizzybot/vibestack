@@ -76,7 +76,7 @@ function readJsonFile(file: string): unknown {
 }
 
 const SPEC_AREA = /^[a-z][A-Za-z0-9]*$/;
-const OWNER_DIR = /^(?:apps|packages)\/[A-Za-z0-9][A-Za-z0-9._-]*$/;
+const OWNER_DIR = /^(?:apps|packages|plugins)\/[A-Za-z0-9][A-Za-z0-9._-]*$/;
 
 function parseOwnersRecord(value: unknown, field: string, source: string): Record<string, string> {
   if (!isRecord(value)) {

@@ -1,0 +1,50 @@
+{
+  "name": "my-vibestack-app",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@12.16.1+sha512.091d1dee7927575661b25dab3c2ae31cafc1c54d6b71ed6a6600cf0c1cb10434a447eae14015f1b23e2e6bedeed79df94a932e2164d2832280dce3fb32f656d1",
+  "scripts": {
+    "dev": "bos dev",
+    "build": "bos build",
+    "deploy": "bos deploy",
+    "publish": "bos publish",
+    "start": "bos start",
+    "studio": "spec studio --open",
+    "check": "spec check",
+    "gen": "spec gen",
+    "accept": "spec accept",
+    "new": "spec new",
+    "test": "pnpm --dir plugins/counter run test",
+    "typecheck": "tsc --noEmit && pnpm --dir plugins/counter run typecheck",
+    "postinstall": "vibestack link"
+  },
+  "dependencies": {
+    "@better-auth/api-key": "catalog:",
+    "@better-auth/core": "catalog:",
+    "@better-auth/passkey": "catalog:",
+    "@electric-sql/pglite": "catalog:",
+    "@libsql/client": "catalog:",
+    "@opentelemetry/api": "catalog:",
+    "@orpc/contract": "catalog:",
+    "@orpc/server": "catalog:",
+    "better-auth": "catalog:",
+    "better-near-auth": "catalog:",
+    "drizzle-orm": "catalog:",
+    "effect": "catalog:",
+    "everything-dev": "catalog:",
+    "every-plugin": "catalog:",
+    "pg": "catalog:",
+    "vibestack": "https://github.com/efizzybot/vibestack/releases/download/v0.3.4-ed.1/vibestack-0.3.4.tgz",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@effect/vitest": "catalog:",
+    "@types/node": "catalog:",
+    "@types/pg": "catalog:",
+    "dotenv": "catalog:",
+    "tsx": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}
