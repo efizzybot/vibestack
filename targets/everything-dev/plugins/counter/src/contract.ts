@@ -1,3 +1,4 @@
+import "@orpc/openapi/extensions/route";
 import { oc } from "@orpc/contract";
 import { BAD_REQUEST } from "every-plugin/errors";
 import { z } from "zod";

@@ -21,11 +21,17 @@
   },
   "dependencies": {
     "@electric-sql/pglite": "catalog:",
+    "@lingui/core": "catalog:",
+    "@lingui/react": "catalog:",
     "@orpc/contract": "catalog:",
     "@orpc/openapi": "catalog:",
     "@orpc/server": "catalog:",
+    "@tanstack/react-query": "catalog:",
     "effect": "catalog:",
     "every-plugin": "catalog:",
+    "react": "catalog:",
+    "react-dom": "catalog:",
+    "sonner": "catalog:",
     "zod": "catalog:"
   },
   "devDependencies": {
@@ -34,7 +40,9 @@
     "@module-federation/runtime-tools": "catalog:",
     "@rspack/cli": "catalog:",
     "@rspack/core": "catalog:",
+    "@tailwindcss/postcss": "catalog:",
     "@types/node": "catalog:",
+    "tailwindcss": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"
   }
