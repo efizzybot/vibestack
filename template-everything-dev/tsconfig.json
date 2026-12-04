@@ -10,5 +10,5 @@
     "skipLibCheck": true,
     "types": ["node"]
   },
-  "include": ["src", "test", "gen"]
+  "include": ["bos.app.ts", "gen"]
 }

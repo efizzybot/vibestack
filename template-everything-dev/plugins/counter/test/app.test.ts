@@ -18,7 +18,7 @@ describe("Counter plugin", () => {
   });
 
   it("the counter journey", async () => {
-    // spec/index.md, "A counter starts at zero and moves one step at a time"; spec/index.md, "Only a counter below its maximum can be incremented, only a positive one decremented, and only a nonzero one reset"; spec/index.md, "A count stays between zero and its maximum"
+    // spec/counter/index.md, "A counter starts at zero and moves one step at a time"; spec/counter/index.md, "Only a counter below its maximum can be incremented, only a positive one decremented, and only a nonzero one reset"; spec/counter/index.md, "A count stays between zero and its maximum"
     const client = loaded.createClient();
 
     expect(await client.status()).toEqual({ count: 0 });

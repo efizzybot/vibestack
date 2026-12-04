@@ -1,7 +1,7 @@
 import { PGlite } from "@electric-sql/pglite";
 import { Context, Effect } from "effect";
 import { ORPCError } from "@orpc/server";
-import * as machine from "../gen/index.ts";
+import * as machine from "../gen/counter.ts";
 
 export interface CounterMachine {
   readonly status: Effect.Effect<{ count: number }>;

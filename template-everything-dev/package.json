@@ -5,33 +5,26 @@
   "type": "module",
   "packageManager": "pnpm@10.24.0",
   "scripts": {
+    "dev": "bos dev",
+    "build": "bos build",
+    "deploy": "bos deploy",
+    "publish": "bos publish",
+    "start": "bos start",
     "studio": "spec studio --open",
     "check": "spec check",
     "gen": "spec gen",
     "accept": "spec accept",
     "new": "spec new",
-    "test": "vitest run",
-    "typecheck": "tsc --noEmit",
-    "build": "every-plugin build",
-    "dev": "every-plugin dev",
+    "test": "pnpm --dir plugins/counter run test",
+    "typecheck": "tsc --noEmit && pnpm --dir plugins/counter run typecheck",
     "postinstall": "vibestack link"
   },
   "dependencies": {
-    "@electric-sql/pglite": "catalog:",
-    "@orpc/contract": "catalog:",
-    "@orpc/openapi": "catalog:",
-    "@orpc/server": "catalog:",
-    "effect": "catalog:",
+    "everything-dev": "catalog:",
     "every-plugin": "catalog:",
-    "vibestack": "https://github.com/lalalune/vibestack/releases/download/v0.3.4/vibestack-0.3.4.tgz",
-    "zod": "catalog:"
+    "vibestack": "https://github.com/lalalune/vibestack/releases/download/v0.3.4/vibestack-0.3.4.tgz"
   },
   "devDependencies": {
-    "@effect/vitest": "catalog:",
-    "@module-federation/node": "catalog:",
-    "@module-federation/runtime-tools": "catalog:",
-    "@rspack/cli": "catalog:",
-    "@rspack/core": "catalog:",
     "@types/node": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"

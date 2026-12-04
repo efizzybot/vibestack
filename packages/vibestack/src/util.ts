@@ -485,7 +485,7 @@ export const codeDirs = (root: string): string[] => {
       .flatMap((name) => ownerFrom(root, `${specConfig.dir}/${name}/`, specConfig) ?? []))].sort().map((dir) => `${dir}/`)];
 };
 /** Which of `codeDirs` a path from the root is in: the root holds no `apps/` or `packages/` code of its own. */
-export const codeDirOf = (file: string): string => file.match(/^(?:(?:apps|packages)\/[^/]+\/)?/)![0];
+export const codeDirOf = (file: string): string => file.match(/^(?:(?:apps|packages|plugins)\/[^/]+\/)?/)![0];
 
 /** A file with `//@` under a `src/` the check reads; `file` is its path from the root (`src/x.ts`, `apps/app/src/x.ts`). */
 export interface SrcFile { file: string; code: string; ts: boolean }

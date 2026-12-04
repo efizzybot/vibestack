@@ -59,7 +59,7 @@ export function slugifyStory(specFile: string, title: string): string {
 }
 
 function stripLeadingCodeDir(file: string): string {
-  return file.replace(/^(?:(?:apps|packages)\/[^/]+\/)/, "");
+  return file.replace(/^(?:(?:apps|packages|plugins)\/[^/]+\/)/, "");
 }
 
 function isQaPath(file: string): boolean {

@@ -1,8 +1,8 @@
 import { PGlite } from "@electric-sql/pglite";
 import { Effect, Layer } from "effect";
 import { effectDriver } from "vibestack/testing";
-import type { Options } from "../../gen/index.conformance.ts";
-import type { Counter, Event } from "../../gen/index.ts";
+import type { Options } from "../../gen/counter.conformance.ts";
+import type { Counter, Event } from "../../gen/counter.ts";
 import { CounterService, makeCounterMachine } from "../../src/service.ts";
 
 const refused = () => Effect.succeed("refused" as const);
