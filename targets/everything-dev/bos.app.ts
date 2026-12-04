@@ -10,6 +10,7 @@ export default App({
   account: "dev.everything.near",
   domain: "localhost",
   extends: "bos://dev.everything.near/everything.dev",
+  release: "2.0.0-rc.46",
   plugins: {
     counter: Plugin("counter").path("plugins/counter", {
       secrets: ["COUNTER_DATABASE_URL"],

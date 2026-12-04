@@ -13,7 +13,6 @@ const execFileAsync = promisify(execFile);
 
 const EXAMPLES = ["order", "dashboard", "fullstack", "assistant"] as const;
 const MODES = ["vibelang", "typescript", "specs-only"] as const;
-const TARGETS = ["standard", "everything-dev"] as const;
 const GITHUB_RELEASES_BASE = "https://github.com/lalalune/vibestack/releases";
 const VIBESTACK_LATEST_URL = `${GITHUB_RELEASES_BASE}/latest/download/vibestack.tgz`;
 const DOCS_URL = "https://vibestack.fun/docs";
@@ -36,7 +35,6 @@ function releaseTarball(pkg: "vibestack" | "vibestack-studio", version: string):
 
 type ExampleName = (typeof EXAMPLES)[number];
 type ProjectMode = (typeof MODES)[number];
-type TargetName = (typeof TARGETS)[number];
 type DevStart = "ask" | "start" | "skip";
 
 type ProjectSource =
@@ -54,10 +52,11 @@ type CliCommand =
       readonly projectName: string;
       readonly source: ProjectSource;
       readonly mode: ProjectMode | undefined;
-      readonly target: TargetName;
+      readonly target: string | undefined;
       readonly install: boolean;
       readonly dev: DevStart;
       readonly vibestackVersion: string;
+      readonly vibestackVersionExplicit: boolean;
     };
 type CreateCommand = Extract<CliCommand, { kind: "create" }>;
 
@@ -86,7 +85,7 @@ const USAGE = [
   "Options:",
   "  --example <order|dashboard|fullstack|assistant>  Scaffold an official example",
   "  --mode <vibelang|typescript|specs-only>          Write vibestack.json with mode",
-  "  --target <standard|everything-dev>              Scaffold for a target: an everything-dev plugin whose shell is the generated machine",
+  "  --target <name>                                 Scaffold for a target stack (targets/<name>; default: the omakase template)",
   "  --no-install                                     Skip pnpm install, init, and doctor --install",
   "  --dev                                            Start pnpm dev (Studio and the app) when done",
   "  --no-dev                                         Do not offer to start pnpm dev",
@@ -108,8 +107,16 @@ function isProjectMode(value: string): value is ProjectMode {
   return MODES.some((item) => item === value);
 }
 
-function isTargetName(value: string): value is TargetName {
-  return TARGETS.some((item) => item === value);
+/** Scaffold targets beyond the omakase template: one directory under `targets/` each. */
+function availableTargets(packageRoot: string): string[] {
+  const candidates = [path.join(packageRoot, "targets"), path.resolve(packageRoot, "..", "..", "targets")];
+  const root = candidates.find((candidate) => fs.existsSync(candidate));
+  if (root === undefined) return [];
+  return fs.readdirSync(root, { withFileTypes: true }).filter((entry) => entry.isDirectory() && fs.existsSync(path.join(root, entry.name, "package.json"))).map((entry) => entry.name).sort();
+}
+
+function isTargetName(packageRoot: string, value: string): boolean {
+  return availableTargets(packageRoot).includes(value);
 }
 
 function readPackageVersion(packageRoot: string): string {
@@ -174,10 +181,11 @@ function parseArgs(argv: readonly string[], cwd: string, defaultVersion: string)
   let targetArg: string | undefined;
   let source: ProjectSource = { kind: "template" };
   let mode: ProjectMode | undefined;
-  let target: TargetName = "standard";
+  let target: string | undefined;
   let install = true;
   let dev: DevStart = "ask";
   let vibestackVersion = releaseTarball("vibestack", defaultVersion);
+  let vibestackVersionExplicit = false;
 
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
@@ -214,9 +222,9 @@ function parseArgs(argv: readonly string[], cwd: string, defaultVersion: string)
     }
     if (arg === "--target" || arg.startsWith("--target=")) {
       const taken = takeFlagValue(argv, i, "--target");
-      if (!taken) return { kind: "error", message: `Missing value for --target. Choose one of: ${TARGETS.join(", ")}.` };
-      if (!isTargetName(taken.value)) {
-        return { kind: "error", message: `Unknown target "${taken.value}". Choose one of: ${TARGETS.join(", ")}.` };
+      if (!taken) return { kind: "error", message: `Missing value for --target. Choose one of: ${availableTargets(PACKAGE_ROOT).join(", ")}.` };
+      if (!/^[a-z][a-z0-9-]*$/.test(taken.value) || !isTargetName(PACKAGE_ROOT, taken.value)) {
+        return { kind: "error", message: `Unknown target "${taken.value}". Choose one of: ${availableTargets(PACKAGE_ROOT).join(", ")}.` };
       }
       target = taken.value;
       i = taken.nextIndex;
@@ -226,6 +234,7 @@ function parseArgs(argv: readonly string[], cwd: string, defaultVersion: string)
       const taken = takeFlagValue(argv, i, "--vibestack-version");
       if (!taken) return { kind: "error", message: "Missing value for --vibestack-version." };
       vibestackVersion = normalizeVersionSpec(taken.value, cwd);
+      vibestackVersionExplicit = true;
       i = taken.nextIndex;
       continue;
     }
@@ -244,8 +253,8 @@ function parseArgs(argv: readonly string[], cwd: string, defaultVersion: string)
   if (dev === "start" && !install) {
     return { kind: "error", message: "--dev starts the project, which needs its install: drop --no-install." };
   }
-  if (target === "everything-dev" && source.kind === "example") {
-    return { kind: "error", message: "Examples target the standard template; drop --example to scaffold an everything-dev plugin." };
+  if (target !== undefined && source.kind === "example") {
+    return { kind: "error", message: "Examples scaffold the default template; drop --example to scaffold a target." };
   }
 
   const targetDir = path.resolve(cwd, targetArg);
@@ -261,6 +270,7 @@ function parseArgs(argv: readonly string[], cwd: string, defaultVersion: string)
     install,
     dev,
     vibestackVersion,
+    vibestackVersionExplicit,
   };
 }
 
@@ -319,8 +329,8 @@ async function copyDirectory(srcDir: string, destDir: string, options: { readonl
   await Promise.all(Array.from({ length: Math.min(concurrency, files.length) }, () => worker()));
 }
 
-function resolveTemplateDir(packageRoot: string, target: TargetName): string {
-  const dirName = target === "everything-dev" ? "template-everything-dev" : "template";
+function resolveTemplateDir(packageRoot: string, target?: string): string {
+  const dirName = target === undefined ? "template" : path.join("targets", target);
   const candidates = [
     path.join(packageRoot, dirName),
     path.resolve(packageRoot, "..", "..", dirName),
@@ -330,7 +340,7 @@ function resolveTemplateDir(packageRoot: string, target: TargetName): string {
       return candidate;
     }
   }
-  throw new Error(`Bundled template directory could not be found for target "${target}".`);
+  throw new Error(`Bundled template directory could not be found${target === undefined ? "" : ` for target "${target}"`}.`);
 }
 
 async function detectTarFlavor(): Promise<"bsd" | "gnu" | "other"> {
@@ -431,7 +441,7 @@ async function downloadExampleFromGitHub(name: ExampleName, version: string, tar
 /** The template's files every project takes, an example too: the workflow that runs `pnpm check --frozen` on each push and pull request, and the Node version it sets up. */
 const EVERY_PROJECT_FROM_TEMPLATE = [".github/workflows/check.yml", ".nvmrc"] as const;
 
-async function populateTarget(source: ProjectSource, packageRoot: string, pkgVersion: string, targetDir: string, target: TargetName): Promise<void> {
+async function populateTarget(source: ProjectSource, packageRoot: string, pkgVersion: string, targetDir: string, target?: string): Promise<void> {
   const templateDir = resolveTemplateDir(packageRoot, target);
   if (source.kind === "template") {
     await copyDirectory(templateDir, targetDir, { skipLockfile: false });
@@ -458,6 +468,7 @@ function rewriteManifest(
   vibestackVersion: string,
   replaceCatalog: boolean,
   projectName?: string,
+  keepDirectUrl = false,
 ): void {
   if (!fs.existsSync(pkgPath)) return;
   const parsed: unknown = JSON.parse(fs.readFileSync(pkgPath, "utf8"));
@@ -468,7 +479,9 @@ function rewriteManifest(
   for (const field of ["dependencies", "devDependencies"] as const) {
     const group = parsed[field];
     if (isRecord(group) && typeof group.vibestack === "string" && (replaceCatalog || group.vibestack !== "catalog:")) {
-      group.vibestack = vibestackVersion;
+      if (!(keepDirectUrl && /^https?:\/\//i.test(group.vibestack))) {
+        group.vibestack = vibestackVersion;
+      }
     }
   }
   fs.writeFileSync(pkgPath, `${JSON.stringify(parsed, null, 2)}\n`);
@@ -479,9 +492,10 @@ function applyProjectCustomizations(
   projectName: string,
   vibestackVersion: string,
   mode: ProjectMode | undefined,
+  vibestackVersionExplicit = false,
 ): void {
   const useCatalog = isCatalogAllowedVersion(vibestackVersion);
-  rewriteManifest(path.join(targetDir, "package.json"), vibestackVersion, !useCatalog, projectName);
+  rewriteManifest(path.join(targetDir, "package.json"), vibestackVersion, !useCatalog, projectName, !vibestackVersionExplicit);
 
   if (!useCatalog) {
     for (const container of ["apps", "packages"]) {
@@ -712,7 +726,7 @@ async function main(): Promise<void> {
       refuseOlderNode(process.versions.node);
       validateTargetDir(command.targetDir);
       await populateTarget(command.source, PACKAGE_ROOT, PACKAGE_VERSION, command.targetDir, command.target);
-      applyProjectCustomizations(command.targetDir, command.projectName, command.vibestackVersion, command.mode);
+      applyProjectCustomizations(command.targetDir, command.projectName, command.vibestackVersion, command.mode, command.vibestackVersionExplicit);
       const repository = initRepository(command.targetDir);
       if (command.install) {
         await installAndSetup(command.targetDir);
