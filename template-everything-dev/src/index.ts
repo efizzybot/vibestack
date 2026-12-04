@@ -4,9 +4,11 @@ import { Effect, Layer } from "effect";
 import { createPlugin } from "every-plugin";
 import { z } from "zod";
 import { contract } from "./contract";
-import { CounterMachine, CounterService } from "./service";
+import { CounterService, makeCounterMachine } from "./service";
 
 export default createPlugin({
+  variables: z.object({}),
+
   secrets: z.object({
     COUNTER_DATABASE_URL: z
       .string()
@@ -18,14 +20,15 @@ export default createPlugin({
 
   initialize: (config) =>
     Effect.gen(function* () {
+      const url = config.secrets.COUNTER_DATABASE_URL;
       const db = yield* Effect.acquireRelease(
-        Effect.sync(() => new PGlite(config.secrets.COUNTER_DATABASE_URL)),
+        Effect.sync(() => (url === ":memory:" ? new PGlite() : new PGlite(url))),
         (db) => Effect.promise(() => db.close().catch(() => undefined)),
       );
       yield* Effect.promise(() =>
         db.exec("CREATE TABLE IF NOT EXISTS counter (key TEXT PRIMARY KEY, state JSONB)"),
       );
-      return Layer.succeed(CounterService, new CounterMachine(db));
+      return Layer.succeed(CounterService, makeCounterMachine(db));
     }),
 
   createRouter: (builder) => ({
